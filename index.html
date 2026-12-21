@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marks to parents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  /* Layout: top bar with class tabs, then one class at a time: marks table, then message cards. */
+  :root{
+    --bg:#f2f5f8; --surface:#ffffff; --surface2:#f7f9fb; --ink:#13202c; --muted:#5b6a78; --line:#d8e0e7;
+    --accent:#1d4f91; --accent-ink:#ffffff; --wa:#17784a; --wa-ink:#ffffff; --warn:#9a5b00; --danger:#b3261e; --focus:#1d4f91;
+    --font-body:'Inter',system-ui,'Segoe UI',Arial,sans-serif; --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+    --mono:ui-monospace,'SF Mono',Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0e151c; --surface:#16202a; --surface2:#1b2733; --ink:#e5ecf2; --muted:#92a2b0; --line:#2a3947;
+      --accent:#7fb0ee; --accent-ink:#0b1622; --wa:#48c086; --wa-ink:#06180f; --warn:#e0a24a; --danger:#f2897f; --focus:#7fb0ee; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e151c; --surface:#16202a; --surface2:#1b2733; --ink:#e5ecf2; --muted:#92a2b0; --line:#2a3947;
+    --accent:#7fb0ee; --accent-ink:#0b1622; --wa:#48c086; --wa-ink:#06180f; --warn:#e0a24a; --danger:#f2897f; --focus:#7fb0ee; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;
+    padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+  h1,h2{font-family:var(--font-head);margin:0;text-wrap:balance}
+  h1{font-size:24px;font-weight:700;letter-spacing:-.01em}
+  h2{font-size:16px;font-weight:700}
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;min-height:34px}
+  button:hover{background:var(--surface2)}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{color:var(--danger);border-color:var(--danger)}
+  button.danger.armed{background:var(--danger);color:var(--surface);}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  input[type=text],input:not([type]),textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+  textarea{min-height:110px;font-family:var(--mono);font-size:13px;resize:vertical}
+  label.lbl{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+
+  .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+  .top p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+  #saveState{font-size:12px;color:var(--muted);min-height:18px}
+  #saveState[data-s="busy"]{color:var(--warn)}
+  #status{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+  .tab{white-space:nowrap;display:flex;gap:8px;align-items:center;scroll-snap-align:start}
+  .tab span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  .tab[aria-selected="true"] span{color:inherit;opacity:.85}
+  .tab.add{border-style:dashed;color:var(--muted)}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+  .panel-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .hint{font-size:12px;color:var(--muted)}
+  .feedback{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
+
+  .subj{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+  .subj input[data-sl]{width:100px}.subj input[data-sm]{width:80px}
+  .subj .lblmax{font-size:12px;color:var(--muted)}
+
+  .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;min-width:860px;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--line);padding:2px 4px;text-align:center;vertical-align:middle}
+  thead th{background:var(--surface2);font-size:12px;font-weight:600;color:var(--muted);padding:8px 4px;white-space:nowrap}
+  thead th small{display:block;font-weight:400}
+  tbody tr:last-child td{border-bottom:0}
+  td input{background:transparent;border:1px solid transparent;border-radius:6px;padding:6px;text-align:center;width:100%;min-height:32px}
+  td input:hover{border-color:var(--line)}
+  td input:focus{background:var(--surface);border-color:var(--focus);outline:none}
+  td.c-name input{text-align:left;min-width:190px}
+  td.c-adm input{min-width:110px}
+  td.c-m input{width:58px;font-variant-numeric:tabular-nums}
+  td.c-ph input{min-width:120px}
+  td.idx{color:var(--muted);width:34px;font-variant-numeric:tabular-nums}
+  td.tot{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.cr span{display:inline-block;min-width:30px;padding:2px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
+  td.cr span.top3{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  input.over{color:var(--danger);font-weight:600}
+  td button.x{padding:3px 8px;min-height:28px;font-size:12px;color:var(--muted)}
+  td button.x.armed{background:var(--danger);color:var(--surface);border-color:var(--danger)}
+
+  .msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .msg{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .msg pre{margin:0;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+  .msg .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto}
+  .msg a.wa{display:inline-flex;align-items:center;min-height:34px;padding:7px 12px;border-radius:8px;background:var(--wa);color:var(--wa-ink);font-weight:600;text-decoration:none}
+  .msg .note{font-size:12px;color:var(--muted)}
+  .msg.done{opacity:.7}
+  .badge{font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  .empty{padding:26px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+  .empty h2{color:var(--ink);margin-bottom:6px}
+  details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+  details+details{margin-top:8px}
+  summary{cursor:pointer;font-weight:600}
+  details[open] summary{margin-bottom:10px}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;max-width:90vw;z-index:20}
+  @media (prefers-reduced-motion:no-preference){ .tab,button{transition:background .12s,border-color .12s} }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Marks to parents</h1>
+      <p>Keep each class, its marks and parents' numbers here. Every student gets a ready WhatsApp message.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div class="row">
+        <button id="btnBackup" title="Download all classes, marks and phone numbers as a file">Backup (download)</button>
+        <button id="btnRestore" title="Replace everything with a backup file">Restore from backup</button>
+        <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+      </div>
+      <div id="saveState" role="status" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <div id="status">Loading your classes…</div>
+
+  <nav class="tabs" id="tabs" aria-label="Classes" role="tablist"></nav>
+
+  <form class="panel" id="addClsForm" hidden>
+    <div class="grid2">
+      <div><label class="lbl" for="newClassName">New class name</label>
+        <input id="newClassName" type="text" placeholder="e.g. 8th Class CBSE MPL"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" type="submit">Create class</button>
+      <button type="button" id="cancelAddCls">Cancel</button>
+      <span class="hint">New classes start with the same subjects as the class you are viewing.</span>
+    </div>
+  </form>
+
+  <div class="empty" id="emptyState" hidden>
+    <h2>No classes yet</h2>
+    <p>Create your first class, then add students and marks.</p>
+    <button class="primary" id="emptyAdd">Create a class</button>
+  </div>
+
+  <section id="classView" hidden style="display:flex;flex-direction:column;gap:16px">
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2 id="clsTitle">Class</h2><div class="hint" id="clsMeta"></div></div>
+        <div class="row">
+          <button id="btnSort" title="Switch between entry order and rank order"></button>
+          <button id="btnAddStu" class="primary">+ Add student</button>
+        </div>
+      </div>
+      <div class="tw"><table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table></div>
+      <div class="hint" style="margin-top:8px">Ranks (CR) and totals update as you type. Marks above the maximum show in red.</div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:10px">Add or update in bulk</h2>
+      <details open>
+        <summary>Read marks from a photo or PDF</summary>
+        <label class="lbl" for="sheetFile">Choose a JPG, PNG or PDF of the marks sheet (internet needed). The page reads the sheet and updates the table above: each upload replaces the list, and saved phone numbers are filled in. Handwritten circles and pen marks on a photo can cause misreads, so check each row.</label>
+        <input type="file" id="sheetFile" accept="image/*,application/pdf">
+        <div class="feedback" id="fbSheet" role="status" aria-live="polite"></div>
+      </details>
+      <details id="pasteDetails">
+        <summary>Paste marks list</summary>
+        <label class="lbl" for="pasteMarks">One student per line: Name, Admin No, then marks in subject order. Students already in this class (matched by Admin No or name) get their marks updated.</label>
+        <textarea id="pasteMarks" placeholder="NARTHU KRITHIKA, SCS2065668, 100, 90, 60, 60, 80"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="goMarks">Add / update students</button></div>
+        <div class="feedback" id="fbMarks"></div>
+      </details>
+      <details>
+        <summary>Paste parents' phone numbers</summary>
+        <label class="lbl" for="pastePhones">One per line: Admin No or student name, then the phone number. Saved against the student, so you enter them once.</label>
+        <textarea id="pastePhones" placeholder="SCS2065668, 9346505620"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="goPhones">Save numbers</button></div>
+        <div class="feedback" id="fbPhones"></div>
+      </details>
+      <details id="settings">
+        <summary>Class settings</summary>
+        <div class="grid2">
+          <div><label class="lbl" for="cName">Class name</label><input id="cName" type="text"></div>
+          <div><label class="lbl" for="cHead">First line of every message (optional)</label><input id="cHead" type="text" placeholder="e.g. 8th Class CBSE MPL BiWT-6"></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="lbl">Subjects and maximum marks</div>
+          <div id="subjList"></div>
+          <button id="btnAddSubj">+ Add subject</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="danger" id="btnNewTest">Start new test (clear marks)</button>
+          <button class="danger" id="btnDelCls">Delete class</button>
+        </div>
+        <div class="hint" style="margin-top:6px">Starting a new test clears every mark in this class. Names, admin numbers and phone numbers stay.</div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Messages for parents</h2>
+        <div class="row">
+          <button id="btnResetOpened">Clear "opened" marks</button>
+          <button id="btnCopyAll" class="primary">Copy all messages</button>
+        </div>
+      </div>
+      <div class="msgs" id="msgs"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+(function(){
+  'use strict';
+  var DEFAULT_SUBJECTS=[{l:'PHY',m:100},{l:'CHE',m:100},{l:'BOT',m:60},{l:'ZOO',m:60},{l:'MAT',m:80}];
+  var $=function(s){return document.querySelector(s)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+  var db=null, classes=new Map(), students=new Map();
+  var loaded={c:false,s:false}, curId=null, mode=lsGet('mp_mode')==='rank'?'rank':'entry';
+  var pend={}, timers={}, dirty=new Set(), inflight={}, inflightTotal=0, chains=new Map();
+  var rowMap=new Map(), builtFor=null, builtLen=-1, pendingFocus=null, orderSeq=0;
+
+  var tabs=$('#tabs'), tbody=$('#tbody'), thead=$('#thead'), statusEl=$('#status'), saveEl=$('#saveState');
+
+  // ---------- helpers
+  function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},3200)}
+  function setVal(inp,v){v=v==null?'':String(v);if(document.activeElement!==inp&&inp.value!==v)inp.value=v}
+  function subjectsOf(c){return (c&&c.subjects&&c.subjects.length)?c.subjects:DEFAULT_SUBJECTS}
+  function maxTotal(subs){return subs.reduce(function(a,s){return a+(+s.m||0)},0)}
+  function totalOf(s,subs){var t=0;for(var i=0;i<subs.length;i++){var v=s.marks&&s.marks[i];if(typeof v==='number')t+=v}return t}
+  function hasMarks(s,subs){for(var i=0;i<subs.length;i++){if(s.marks&&typeof s.marks[i]==='number')return true}return false}
+  function sortedClasses(){return Array.from(classes.entries()).sort(function(a,b){return (a[1].order||0)-(b[1].order||0)})}
+  function classStudents(){
+    return Array.from(students.values()).filter(function(s){return s.classId===curId})
+      .sort(function(a,b){return (a.order||0)-(b.order||0)||(a.id<b.id?-1:1)});
+  }
+  function rankMap(list,subs){
+    var tots=list.map(function(s){return totalOf(s,subs)}), m=new Map();
+    list.forEach(function(s,i){m.set(s.id,1+tots.filter(function(x){return x>tots[i]}).length)});
+    return m;
+  }
+  function onErr(e){
+    var code=e&&e.code;
+    toast(code==='invalid_argument'?'Could not save. You may have view-only access.':code==='quota_exceeded'?'Storage is full. Delete something first.':'Could not save: '+((e&&e.message)||code||'unknown error'));
+  }
+  function updSave(){
+    var busy=inflightTotal>0||Object.keys(pend).length>0;
+    saveEl.textContent=busy?'Saving…':'All changes saved';
+    saveEl.dataset.s=busy?'busy':'ok';
+  }
+  function enqueue(key,fn){
+    var prev=chains.get(key)||Promise.resolve();
+    var p=prev.then(fn).catch(onErr);
+    chains.set(key,p);
+    return p;
+  }
+  function save(kind,id,fields){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var key=kind+'/'+id;
+    pend[key]=Object.assign(pend[key]||{},fields);
+    dirty.add(key);clearTimeout(timers[key]);
+    timers[key]=setTimeout(function(){flush(key)},450);
+    updSave();
+  }
+  function flush(key){
+    var f=pend[key];if(!f)return;
+    delete pend[key];clearTimeout(timers[key]);
+    inflightTotal++;inflight[key]=(inflight[key]||0)+1;
+    enqueue(key,function(){return db.doc(key).update(f)}).then(function(){
+      inflightTotal--;inflight[key]--;
+      if(!inflight[key]&&!pend[key])dirty.delete(key);
+      updSave();
+    });
+    updSave();
+  }
+  function flushAll(){Object.keys(pend).forEach(flush)}
+  window.addEventListener('pagehide',flushAll);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)flushAll()});
+
+  function armed(btn,label,action){
+    if(btn.dataset.armed){clearTimeout(btn._t);reset();action();return}
+    var orig=btn.textContent;btn.dataset.armed='1';btn.textContent=label;btn.classList.add('armed');
+    btn._t=setTimeout(reset,4000);
+    function reset(){delete btn.dataset.armed;btn.textContent=orig;btn.classList.remove('armed')}
+  }
+
+  // ---------- messages
+  function msgText(s,c){
+    var subs=subjectsOf(c),L=[];
+    if(c.heading&&c.heading.trim())L.push(c.heading.trim(),'');
+    L.push((s.name||'').trim().toUpperCase());
+    if(s.admin&&s.admin.trim())L.push('Admin No: '+s.admin.trim().toUpperCase());
+    subs.forEach(function(sb,i){var v=s.marks&&s.marks[i];L.push(sb.l+' '+(typeof v==='number'?v:'-')+'/'+sb.m)});
+    L.push('TOTAL '+totalOf(s,subs)+'/'+maxTotal(subs));
+    L.push('CR '+rankMap(classStudents(),subs).get(s.id));
+    return L.join('\n');
+  }
+  function waHref(s,text){
+    var p=(s.phone||'').replace(/\D/g,'');
+    if(p.length===10)p='91'+p;else if(p.length===11&&p[0]==='0')p='91'+p.slice(1);
+    return 'https://wa.me/'+p+'?text='+encodeURIComponent(text);
+  }
+  function copyText(t,btn){
+    function ok(){if(btn){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1200)}}
+    function fallback(){
+      var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();
+      var done=false;try{done=document.execCommand('copy')}catch(e){}
+      a.remove();if(done)ok();else toast('Could not copy. Select the text and copy it by hand.');
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fallback)}else fallback();
+  }
+  function renderMsgs(){
+    var c=classes.get(curId);if(!c)return;
+    var list=orderedList(classStudents(),rankMap(classStudents(),subjectsOf(c)));
+    var html=list.filter(function(s){return (s.name||'').trim()}).map(function(s){
+      var text=msgText(s,c),hasPh=!!(s.phone||'').replace(/\D/g,'');
+      return '<article class="msg'+(s.opened?' done':'')+'"><pre>'+esc(text)+'</pre><div class="acts">'
+        +'<button data-copy="'+esc(s.id)+'">Copy</button>'
+        +'<a class="wa" href="'+esc(waHref(s,text))+'" target="_blank" rel="noopener" data-open="'+esc(s.id)+'">WhatsApp</a>'
+        +(s.opened?'<span class="badge">Opened</span>':'')
+        +(hasPh?'':'<span class="note">No number saved. You pick the chat in WhatsApp.</span>')
+        +'</div></article>';
+    }).join('');
+    $('#msgs').innerHTML=html||'<div class="hint">Messages appear here once students have names.</div>';
+  }
+  $('#msgs').addEventListener('click',function(e){
+    var cp=e.target.closest('[data-copy]'),op=e.target.closest('[data-open]');
+    var c=classes.get(curId);
+    if(cp){var s=students.get(cp.dataset.copy);copyText(msgText(s,c),cp);save('students',s.id,{opened:true});s.opened=true}
+    if(op){var s2=students.get(op.dataset.open);if(s2&&!s2.opened){s2.opened=true;save('students',s2.id,{opened:true});setTimeout(renderMsgs,0)}}
+  });
+  $('#btnCopyAll').onclick=function(e){
+    var c=classes.get(curId);
+    var list=orderedList(classStudents(),rankMap(classStudents(),subjectsOf(c))).filter(function(s){return (s.name||'').trim()});
+    copyText(list.map(function(s){return msgText(s,c)}).join('\n\n'),e.currentTarget);
+  };
+  $('#btnResetOpened').onclick=function(){
+    classStudents().forEach(function(s){if(s.opened){s.opened=false;save('students',s.id,{opened:false})}});renderMsgs();
+  };
+
+  // ---------- tabs and class views
+  function renderTabs(){
+    var counts={};students.forEach(function(s){counts[s.classId]=(counts[s.classId]||0)+1});
+    tabs.innerHTML=sortedClasses().map(function(e){
+      return '<button class="tab" role="tab" aria-selected="'+(e[0]===curId)+'" data-cls="'+esc(e[0])+'">'+esc(e[1].name||'Untitled')+'<span>'+(counts[e[0]]||0)+'</span></button>';
+    }).join('')+'<button class="tab add" id="addClsBtn">+ Class</button>';
+  }
+  tabs.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.id==='addClsBtn'){showAddForm();return}
+    if(b.dataset.cls){selectClass(b.dataset.cls)}
+  });
+  function selectClass(id){curId=id;lsSet('mp_cls',id);renderAll()}
+  function showAddForm(){$('#addClsForm').hidden=false;$('#newClassName').focus()}
+  $('#emptyAdd').onclick=showAddForm;
+  $('#cancelAddCls').onclick=function(){$('#addClsForm').hidden=true};
+  $('#addClsForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!db){toast("Saving isn't available in this view.");return}
+    var name=$('#newClassName').value.trim();if(!name){$('#newClassName').focus();return}
+    var cur=classes.get(curId),subs=(cur?subjectsOf(cur):DEFAULT_SUBJECTS).map(function(s){return {l:s.l,m:s.m}});
+    db.collection('classes').add({name:name,heading:name,subjects:subs,order:Date.now()}).then(function(ref){
+      $('#newClassName').value='';$('#addClsForm').hidden=true;selectClass(ref.id);
+    },onErr);
+  });
+
+  function renderAll(){
+    renderTabs();
+    var has=classes.size>0;
+    $('#emptyState').hidden=has||!$('#addClsForm').hidden;
+    $('#classView').hidden=!curId||!classes.has(curId);
+    if(!has&&$('#addClsForm').hidden)$('#emptyState').hidden=false;
+    if(curId&&classes.has(curId))renderClass();
+  }
+
+  function rebuildTable(c){
+    var subs=subjectsOf(c);
+    thead.innerHTML='<tr><th>#</th><th>Student name</th><th>Admin No</th>'+subs.map(function(s,i){return '<th data-h="'+i+'"></th>'}).join('')+'<th data-ht>Total</th><th>CR</th><th>Parent phone</th><th></th></tr>';
+    tbody.innerHTML='';rowMap.clear();
+    builtFor=curId;builtLen=subs.length;
+    buildSubjectEditors(c);
+  }
+  function buildSubjectEditors(c){
+    var subs=subjectsOf(c);
+    $('#subjList').innerHTML=subs.map(function(s,i){
+      return '<div class="subj"><input type="text" data-sl="'+i+'" aria-label="Subject '+(i+1)+' name" value="'+esc(s.l)+'"><span class="lblmax">max</span><input type="text" inputmode="numeric" data-sm="'+i+'" aria-label="Subject '+(i+1)+' maximum marks" value="'+esc(s.m)+'"><button data-srm="'+i+'" aria-label="Remove subject">Remove</button></div>';
+    }).join('');
+  }
+  function patchHeader(c){
+    var subs=subjectsOf(c);
+    subs.forEach(function(s,i){var th=thead.querySelector('[data-h="'+i+'"]');if(th)th.innerHTML=esc(s.l)+'<small>/'+esc(s.m)+'</small>'});
+    var tt=thead.querySelector('[data-ht]');if(tt)tt.innerHTML='Total<small>/'+maxTotal(subs)+'</small>';
+  }
+  function makeRow(c,id){
+    var subs=subjectsOf(c),tr=document.createElement('tr');tr.dataset.id=id;
+    tr.innerHTML='<td class="idx"></td>'
+      +'<td class="c-name"><input type="text" data-f="name" aria-label="Student name"></td>'
+      +'<td class="c-adm"><input type="text" data-f="admin" aria-label="Admin number"></td>'
+      +subs.map(function(s,i){return '<td class="c-m"><input type="text" inputmode="decimal" data-m="'+i+'" aria-label="Marks '+esc(s.l)+'"></td>'}).join('')
+      +'<td class="tot"></td><td class="cr"></td>'
+      +'<td class="c-ph"><input type="text" inputmode="tel" data-f="phone" aria-label="Parent phone number" placeholder="98xxxxxxxx"></td>'
+      +'<td><button class="x" data-del="'+esc(id)+'" aria-label="Delete student">Delete</button></td>';
+    return tr;
+  }
+  function fillRow(tr,s,c,ranks){
+    var subs=subjectsOf(c);
+    setVal(tr.querySelector('[data-f="name"]'),s.name);
+    setVal(tr.querySelector('[data-f="admin"]'),s.admin);
+    setVal(tr.querySelector('[data-f="phone"]'),s.phone);
+    subs.forEach(function(sb,i){
+      var inp=tr.querySelector('[data-m="'+i+'"]'),v=s.marks&&s.marks[i];
+      setVal(inp,typeof v==='number'?v:'');
+      inp.classList.toggle('over',typeof v==='number'&&v>(+sb.m||0));
+    });
+    tr.querySelector('.tot').textContent=hasMarks(s,subs)?totalOf(s,subs):'–';
+    var r=ranks.get(s.id),crc=tr.querySelector('.cr');
+    crc.innerHTML=hasMarks(s,subs)?'<span class="'+(r<=3?'top3':'')+'">'+r+'</span>':'–';
+  }
+  function orderedList(list,ranks){
+    if(mode!=='rank')return list;
+    return list.slice().sort(function(a,b){return ranks.get(a.id)-ranks.get(b.id)||(a.order||0)-(b.order||0)});
+  }
+  function patchRows(){
+    var c=classes.get(curId);if(!c)return;
+    var list=classStudents(),subs=subjectsOf(c),ranks=rankMap(list,subs),ids=new Set(list.map(function(s){return s.id}));
+    rowMap.forEach(function(tr,id){if(!ids.has(id)){tr.remove();rowMap.delete(id)}});
+    list.forEach(function(s){
+      var tr=rowMap.get(s.id);
+      if(!tr){tr=makeRow(c,s.id);rowMap.set(s.id,tr);tbody.appendChild(tr)}
+      fillRow(tr,s,c,ranks);
+    });
+    if(!tbody.contains(document.activeElement)){
+      orderedList(list,ranks).forEach(function(s){tbody.appendChild(rowMap.get(s.id))});
+    }
+    Array.prototype.forEach.call(tbody.children,function(tr,i){tr.querySelector('.idx').textContent=i+1});
+    if(pendingFocus&&rowMap.has(pendingFocus)){
+      var inp=rowMap.get(pendingFocus).querySelector('[data-f="name"]');pendingFocus=null;inp.focus();inp.scrollIntoView({block:'center'});
+    }
+  }
+  function renderClass(){
+    var c=classes.get(curId);
+    if(builtFor!==curId||builtLen!==subjectsOf(c).length)rebuildTable(c);
+    $('#clsTitle').textContent=c.name||'Untitled';
+    var n=classStudents().length;
+    $('#clsMeta').textContent=n+' student'+(n===1?'':'s')+' · '+subjectsOf(c).length+' subjects · total out of '+maxTotal(subjectsOf(c));
+    $('#btnSort').textContent=mode==='rank'?'Showing: by rank':'Showing: entry order';
+    setVal($('#cName'),c.name);setVal($('#cHead'),c.heading);
+    var subs=subjectsOf(c);
+    subs.forEach(function(s,i){
+      var a=$('#subjList [data-sl="'+i+'"]'),b=$('#subjList [data-sm="'+i+'"]');
+      if(a)setVal(a,s.l);if(b)setVal(b,s.m);
+    });
+    patchHeader(c);patchRows();renderMsgs();
+  }
+
+  // ---------- table editing
+  tbody.addEventListener('input',function(e){
+    var inp=e.target,tr=inp.closest('tr');if(!tr)return;
+    var s=students.get(tr.dataset.id);if(!s)return;
+    if(inp.dataset.f){s[inp.dataset.f]=inp.value;var o={};o[inp.dataset.f]=inp.value;save('students',s.id,o)}
+    else if(inp.dataset.m!==undefined){
+      var i=+inp.dataset.m,raw=inp.value.trim().replace(',','.'),v=raw===''||!isFinite(+raw)?null:+raw;
+      var marks=(s.marks||[]).slice();while(marks.length<=i)marks.push(null);marks[i]=v;s.marks=marks;
+      save('students',s.id,{marks:marks});
+    }
+    patchRows();renderMsgs();renderTabs();
+  });
+  tbody.addEventListener('focusout',function(){setTimeout(function(){if(!tbody.contains(document.activeElement))patchRows()},0)});
+  tbody.addEventListener('click',function(e){
+    var b=e.target.closest('[data-del]');if(!b)return;
+    armed(b,'Sure?',function(){
+      if(!db)return;
+      var id=b.dataset.del;
+      enqueue('students/'+id,function(){return db.doc('students/'+id).delete()});
+    });
+  });
+  $('#btnAddStu').onclick=function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    db.collection('students').add({classId:curId,name:'',admin:'',phone:'',marks:[],opened:false,order:Date.now()+(orderSeq++)}).then(function(ref){pendingFocus=ref.id;patchRows()},onErr);
+  };
+  $('#btnSort').onclick=function(){mode=mode==='rank'?'entry':'rank';lsSet('mp_mode',mode);if(tbody.contains(document.activeElement))document.activeElement.blur();renderClass()};
+
+  // ---------- class settings
+  function saveClass(fields){var c=classes.get(curId);Object.assign(c,fields);save('classes',curId,fields)}
+  $('#cName').addEventListener('input',function(e){saveClass({name:e.target.value});renderTabs();$('#clsTitle').textContent=e.target.value||'Untitled'});
+  $('#cHead').addEventListener('input',function(e){saveClass({heading:e.target.value});renderMsgs()});
+  $('#subjList').addEventListener('input',function(e){
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}}),i;
+    if(e.target.dataset.sl!==undefined){i=+e.target.dataset.sl;subs[i].l=e.target.value}
+    else if(e.target.dataset.sm!==undefined){i=+e.target.dataset.sm;subs[i].m=+e.target.value||0}
+    else return;
+    saveClass({subjects:subs});patchHeader(c);patchRows();renderMsgs();
+    $('#clsMeta').textContent=classStudents().length+' students · '+subs.length+' subjects · total out of '+maxTotal(subs);
+  });
+  $('#subjList').addEventListener('click',function(e){
+    var b=e.target.closest('[data-srm]');if(!b)return;
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}});
+    if(subs.length<=1){toast('A class needs at least one subject.');return}
+    armed(b,'Sure?',function(){
+      var i=+b.dataset.srm;subs.splice(i,1);
+      classStudents().forEach(function(s){var m=(s.marks||[]).slice();m.splice(i,1);s.marks=m;save('students',s.id,{marks:m})});
+      saveClass({subjects:subs});flush('classes/'+curId);renderClass();
+    });
+  });
+  $('#btnAddSubj').onclick=function(){
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}});
+    subs.push({l:'SUB'+(subs.length+1),m:100});saveClass({subjects:subs});flush('classes/'+curId);renderClass();
+  };
+  $('#btnNewTest').onclick=function(e){
+    armed(e.currentTarget,'Clear all marks? Click again',function(){
+      classStudents().forEach(function(s){s.marks=[];s.opened=false;save('students',s.id,{marks:[],opened:false})});
+      renderClass();toast('Marks cleared. Enter the new test marks.');
+    });
+  };
+  $('#btnDelCls').onclick=function(e){
+    armed(e.currentTarget,'Delete class and its students? Click again',function(){
+      if(!db)return;var id=curId,list=classStudents();
+      list.forEach(function(s){enqueue('students/'+s.id,function(){return db.doc('students/'+s.id).delete()})});
+      enqueue('classes/'+id,function(){return db.doc('classes/'+id).delete()});
+      curId=null;toast('Class deleted.');
+    });
+  };
+
+  // ---------- bulk paste
+  var ADM=/^[A-Za-z]{2,5}\d{3,}$/;
+  function parseMarksLine(line){
+    var t=line.split(/[,\t;|]+/).map(function(x){return x.trim()}).filter(Boolean);
+    if(t.length<3)t=line.trim().split(/\s+/);
+    var admin=t.filter(function(x){return ADM.test(x)})[0]||'';
+    var nums=t.filter(function(x){return /^\d{1,4}([.]\d+)?$/.test(x)}).map(Number);
+    var name=t.filter(function(x){return x!==admin&&!/^\d/.test(x)}).join(' ').replace(/\s+/g,' ').trim();
+    return {name:name,admin:admin.toUpperCase(),nums:nums};
+  }
+  $('#goMarks').onclick=async function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var c=classes.get(curId),N=subjectsOf(c).length,lines=$('#pasteMarks').value.split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean);
+    var added=0,updated=0,skipped=0,list=classStudents();
+    for(var k=0;k<lines.length;k++){
+      var p=parseMarksLine(lines[k]);
+      if(!p.name&&!p.admin){skipped++;continue}
+      var marks=p.nums.slice(0,N);
+      var hit=list.filter(function(s){return p.admin&&(s.admin||'').toUpperCase()===p.admin})[0]||list.filter(function(s){return p.name&&(s.name||'').trim().toUpperCase()===p.name.toUpperCase()})[0];
+      try{
+        if(hit){
+          var f={};if(marks.length){f.marks=marks;f.opened=false}
+          if(!hit.name&&p.name)f.name=p.name;if(!hit.admin&&p.admin)f.admin=p.admin;
+          if(Object.keys(f).length){Object.assign(hit,f);await db.doc('students/'+hit.id).update(f)}
+          updated++;
+        }else{
+          await db.collection('students').add({classId:curId,name:p.name,admin:p.admin,phone:'',marks:marks,opened:false,order:Date.now()+(orderSeq++)});
+          added++;
+        }
+      }catch(err){onErr(err);break}
+    }
+    $('#fbMarks').textContent='Added '+added+', updated '+updated+(skipped?', skipped '+skipped:'')+'.';
+    if(added||updated)$('#pasteMarks').value='';
+  };
+  $('#goPhones').onclick=async function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var lines=$('#pastePhones').value.split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean),list=classStudents(),ok=0,miss=[];
+    for(var k=0;k<lines.length;k++){
+      var m=lines[k].match(/(\+?\d[\d\s-]{8,}\d)\s*$/);
+      if(!m){miss.push(lines[k]);continue}
+      var phone=m[1].replace(/[^\d+]/g,''),key=lines[k].slice(0,m.index).replace(/[,;\t|\s]+$/,'').trim().toUpperCase();
+      var hit=list.filter(function(s){return (s.admin||'').toUpperCase()===key||(s.name||'').trim().toUpperCase()===key})[0];
+      if(!hit){miss.push(key||lines[k]);continue}
+      try{hit.phone=phone;await db.doc('students/'+hit.id).update({phone:phone});ok++}catch(err){onErr(err);break}
+    }
+    $('#fbPhones').textContent='Saved '+ok+' number'+(ok===1?'':'s')+'.'+(miss.length?' No match for: '+miss.join('; '):'');
+    if(ok&&!miss.length)$('#pastePhones').value='';
+    patchRows();renderMsgs();
+  };
+
+
+  // ---------- local storage database (this browser only)
+  function localDb(){
+    var KEY='marks_to_parents_v1', data=null, subs={classes:[],students:[]}, memOnly=false;
+    var SEED=[];
+    function seed(){
+      var d={classes:{c1:{name:'8th Class CBSE MPL',heading:'8th Class CBSE MPL BiWT-6',subjects:DEFAULT_SUBJECTS.map(function(s){return {l:s.l,m:s.m}}),order:1}},students:{}};
+      SEED.forEach(function(r,i){d.students['s'+(i+1)]={classId:'c1',name:r[0],admin:r[1],marks:r[2],phone:r[3],opened:false,order:i+1}});
+      return d;
+    }
+    function load(){
+      try{var raw=localStorage.getItem(KEY);if(raw){var d=JSON.parse(raw);if(d&&d.classes&&d.students)return d}}catch(e){memOnly=true}
+      return null;
+    }
+    function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));memOnly=false}catch(e){memOnly=true}}
+    data=load()||seed();
+    // every visit starts with an empty table; only phone numbers are remembered
+    var book={};try{book=JSON.parse(localStorage.getItem(KEY+'_phones'))||{}}catch(e){}
+    function keys(st){return [(st.admin||'').trim().toUpperCase(),(st.name||'').trim().toUpperCase()].filter(Boolean)}
+    function remember(st){if(!st||!st.phone)return;keys(st).forEach(function(k){book[k]=st.phone});try{localStorage.setItem(KEY+'_phones',JSON.stringify(book))}catch(e){}}
+    Object.keys(data.students).forEach(function(id){remember(data.students[id])});
+    data.students={};persist();
+    function clone(o){return JSON.parse(JSON.stringify(o))}
+    function snapOf(col){
+      return {docs:Object.keys(data[col]).map(function(id){return {id:id,exists:true,data:function(){return clone(data[col][id])},metadata:{}}}),metadata:{fromCache:false,hasPendingWrites:false}};
+    }
+    function fire(col){setTimeout(function(){subs[col].forEach(function(f){f(snapOf(col))})},0)}
+    function fireAll(){fire('classes');fire('students')}
+    function newId(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+    function docRef(col,id){
+      return {
+        id:id,
+        update:function(d){return new Promise(function(res,rej){
+          if(!data[col][id]){rej({code:'invalid_argument',message:'Record not found'});return}
+          Object.assign(data[col][id],clone(d));if(col==='students')remember(data[col][id]);persist();fire(col);res();
+        })},
+        set:function(d){data[col][id]=clone(d);persist();fire(col);return Promise.resolve()},
+        delete:function(){if(col==='students')remember(data[col][id]);delete data[col][id];persist();fire(col);return Promise.resolve()}
+      };
+    }
+    window.addEventListener('storage',function(e){
+      if(e.key===KEY&&e.newValue){try{data=JSON.parse(e.newValue);fireAll()}catch(x){}}
+    });
+    return {
+      doc:function(path){var p=path.split('/');return docRef(p[0],p[1])},
+      collection:function(col){return {
+        onSnapshot:function(f){subs[col].push(f);setTimeout(function(){f(snapOf(col))},0);return function(){subs[col]=subs[col].filter(function(x){return x!==f})}},
+        add:function(d){var id=newId();data[col][id]=clone(d);if(col==='students'&&!data[col][id].phone){keys(d).some(function(k){return (data[col][id].phone=book[k]||'')});}persist();fire(col);return Promise.resolve({id:id})}
+      }},
+      isMemOnly:function(){return memOnly},
+      exportData:function(){return JSON.stringify({app:'marks-to-parents',version:1,exportedAt:new Date().toISOString(),classes:data.classes,students:data.students},null,2)},
+      importData:function(obj){
+        if(!obj||typeof obj.classes!=='object'||typeof obj.students!=='object'||Array.isArray(obj.classes)||Array.isArray(obj.students))throw new Error('This file is not a Marks to parents backup.');
+        data={classes:clone(obj.classes),students:clone(obj.students)};persist();fireAll();
+      }
+    };
+  }
+
+  // ---------- read a photo or PDF of the marks sheet
+  function loadScript(src){
+    return new Promise(function(res,rej){
+      var s=document.createElement('script');s.src=src;s.onload=res;
+      s.onerror=function(){rej(new Error('Could not load the reading tool. Check your internet connection and try again.'))};
+      document.head.appendChild(s);
+    });
+  }
+  function prepCanvas(src){
+    var sw=src.width||src.naturalWidth,sh=src.height||src.naturalHeight,k=Math.max(1,Math.min(3,2600/sw));
+    var w=Math.round(sw*k),h=Math.round(sh*k),c=document.createElement('canvas');c.width=w;c.height=h;
+    var x=c.getContext('2d');x.drawImage(src,0,0,w,h);
+    var im=x.getImageData(0,0,w,h),d=im.data;
+    for(var i=0;i<d.length;i+=4){
+      var g=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2];g=(g-110)*1.6+128;g=g<0?0:g>255?255:g;d[i]=d[i+1]=d[i+2]=g;
+    }
+    x.putImageData(im,0,0);return c;
+  }
+  function loadImage(file){
+    return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=function(){rej(new Error('Could not open that image.'))};i.src=URL.createObjectURL(file)});
+  }
+  function fixDigits(t){return t.replace(/[Oo]/g,'0').replace(/[Il!]/g,'1').replace(/S/g,'5').replace(/B/g,'8')}
+  function parseSheet(text,N){
+    var lines=[],warn=[];
+    text.split(/\r?\n/).forEach(function(line){
+      line=line.replace(/[|_\[\]{}()★*✓✔\\\/,;:=~"'—-]/g,' ').replace(/\s+/g,' ').trim();
+      // admission number, allowing common misreads such as SC5, 5CS or an O for 0
+      var m=line.match(/(^| )[S5$] ?[CGcg] ?[S5s$] ?([0-9OoIlSB]{5,9})(?= |$)/),admin='',nm,tail;
+      if(m){
+        admin='SCS'+fixDigits(m[2]);
+        var rest=line.slice(m.index+m[0].length).replace(/\bM ?\d\w*/i,' ');
+        nm=(rest.match(/^[^0-9]*/)||[''])[0];tail=rest.slice(nm.length);
+        if(!/[A-Za-z]{3}/.test(nm))nm=line.slice(0,m.index);
+      }else{
+        // no admission number read: accept "name followed by marks"
+        var r=line.replace(/^[\d. ]+/,''),at=r.search(/(^| )\d{1,3}(?= |$)/);
+        if(at<0)return;
+        nm=r.slice(0,at);tail=r.slice(at);
+      }
+      var name=nm.replace(/[^A-Za-z .]/g,' ').replace(/\s+/g,' ').trim().toUpperCase();
+      var nums=tail.split(' ').filter(function(t){return /^[0-9OoIl]+([.]\d+)?$/.test(t)&&/[0-9O]/.test(t)}).map(function(t){return Number(fixDigits(t))});
+      if(name.length<3||!nums.length)return;
+      if(!admin&&nums.length<N)return;
+      var marks=nums.slice(0,N);
+      lines.push([name].concat(admin?[admin]:[],marks).join(', '));
+      if(!admin)warn.push(name+': no admission number read');
+      if(marks.length<N)warn.push(name+': only '+marks.length+' marks read');
+      else if(nums.length>N){
+        var sum=marks.reduce(function(a,b){return a+b},0);
+        if(sum!==nums[N])warn.push(name+': marks add up to '+sum+' but the sheet total reads '+nums[N]);
+      }
+    });
+    return {lines:lines,warn:warn};
+  }
+  function turn(src,deg){
+    var c=document.createElement('canvas'),side=deg!==180;c.width=side?src.height:src.width;c.height=side?src.width:src.height;
+    var x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(src,-src.width/2,-src.height/2);return c;
+  }
+  // ---------- table reader: removes grid lines, then rebuilds rows and columns from word positions
+  function cleanPixels(g,W,H,sc,C){
+    var I=new Float64Array((W+1)*(H+1)),x,y;
+    for(y=0;y<H;y++){var row=0;for(x=0;x<W;x++){row+=g[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+row}}
+    var ink=new Uint8Array(W*H),r=25;
+    for(y=0;y<H;y++)for(x=0;x<W;x++){
+      var x0=Math.max(0,x-r),x1=Math.min(W,x+r+1),y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+      var mean=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+      ink[y*W+x]=g[y*W+x]<=mean-C?1:0;
+    }
+    var out=new Uint8Array(W*H).fill(255),seen=new Uint8Array(W*H),stack=[];
+    for(var i=0;i<W*H;i++){
+      if(!ink[i]||seen[i])continue;
+      var part=[],ax=W,bx=0,ay=H,by=0;stack.push(i);seen[i]=1;
+      while(stack.length){
+        var p=stack.pop(),px=p%W,py=(p/W)|0;part.push(p);
+        if(px<ax)ax=px;if(px>bx)bx=px;if(py<ay)ay=py;if(py>by)by=py;
+        for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+          var nx=px+dx,ny=py+dy,q=ny*W+nx;
+          if(nx>=0&&ny>=0&&nx<W&&ny<H&&ink[q]&&!seen[q]){seen[q]=1;stack.push(q)}
+        }
+      }
+      if(bx-ax+1>30*sc||by-ay+1>25*sc)continue;
+      for(var k=0;k<part.length;k++)out[part[k]]=0;
+    }
+    return out;
+  }
+  function toNum(t){
+    if(!/\d/.test(t))return null;
+    var d=t.replace(/[Oo]/g,'0').replace(/[Il]/g,'1').replace(/[S$]/g,'5').replace(/\D/g,'');
+    return d&&d.length<4?+d:null;
+  }
+  function median(a){a=a.slice().sort(function(p,q){return p-q});return a[a.length>>1]}
+  // words: [{t,x,y}] in photo pixels (x,y = centre)
+  function readRows(words,subs){
+    var N=subs.length,adm=/^\W?[S$5][C€¢G(][S$5]/i;
+    var anchors=words.filter(function(w){return adm.test(w.t)&&w.t.length>=8}).sort(function(a,b){return a.y-b.y});
+    if(anchors.length<2)return [];
+    var pitch=median(anchors.slice(1).map(function(a,i){return a.y-anchors[i].y}));
+    var byX=words.slice().sort(function(a,b){return a.x-b.x});
+    var rows=anchors.map(function(a){
+      var y=a.y,list=[];
+      byX.forEach(function(w){if(w.x>a.x&&/[A-Za-z0-9]/.test(w.t)&&Math.abs(w.y-y)<pitch*0.42){list.push(w);y=w.y}});
+      var digits=a.t.replace(/^\W?.../,'').replace(/[Il|]/g,'1').replace(/[Oo]/g,'0').replace(/[S$©]/g,'5').replace(/[BE#]/g,'8').replace(/\D/g,'');
+      return {admin:'SCS'+digits,y:a.y,list:list};
+    });
+    var secs=words.filter(function(w){return /mp|^M3/i.test(w.t)&&!/^MPL$/i.test(w.t)&&w.y>=anchors[0].y-pitch});
+    var secX=secs.length?median(secs.map(function(w){return w.x})):0;
+    rows.forEach(function(r){
+      var end=secX?secX-20:Infinity,name=[];
+      for(var i=0;i<r.list.length;i++){var w=r.list[i];if(w.x>=end||toNum(w.t)!==null)break;name.push(w.t)}
+      r.name=name.join(' ').replace(/[^A-Za-z .]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+      r.nums=r.list.filter(function(w){return (secX?w.x>secX+25:true)&&toNum(w.t)!==null});
+    });
+    // columns = groups of numbers that line up across many rows
+    var xs=[];rows.forEach(function(r){r.nums.forEach(function(w){xs.push(w.x)})});xs.sort(function(a,b){return a-b});
+    var groups=[];xs.forEach(function(x){var g=groups[groups.length-1];if(g&&x-g[g.length-1]<9)g.push(x);else groups.push([x])});
+    var cols=groups.filter(function(g){return g.length>=rows.length*0.3}).map(median).slice(0,N+1);
+    if(cols.length<N)return [];
+    var half=median(cols.slice(1).map(function(c,i){return c-cols[i]}))/2;
+    return rows.map(function(r){
+      var cells=cols.map(function(c,i){
+        var hit=r.nums.filter(function(w){return Math.abs(w.x-c)<half}).sort(function(a,b){return Math.abs(a.x-c)-Math.abs(b.x-c)})[0];
+        if(!hit)return null;var v=toNum(hit.t);return i<N&&v>+subs[i].m?null:v;
+      });
+      return {admin:r.admin,name:r.name,y:r.y,marks:cells.slice(0,N),total:cells.length>N?cells[N]:null};
+    });
+  }
+  // combine several readings of the same sheet; each cell takes the most common value
+  function mergeReads(reads,subs,pitchGuess){
+    var base=reads.slice().sort(function(a,b){return b.length-a.length})[0]||[];
+    function vote(a){var n={},best=null;a.forEach(function(v){if(v===null||v==='')return;n[v]=(n[v]||0)+1;if(best===null||n[v]>n[best])best=v});return best}
+    return base.map(function(row){
+      var same=[];reads.forEach(function(rd){var m=rd.filter(function(o){return o.admin===row.admin||(o.name&&o.name===row.name)||Math.abs(o.y-row.y)<pitchGuess})[0];if(m)same.push(m)});
+      // every value each pass saw, most common first
+      function options(a){var n={};a.forEach(function(v){if(v!==null)n[v]=(n[v]||0)+1});return Object.keys(n).map(function(v){return {v:+v,n:n[v]}}).sort(function(a,b){return b.n-a.n}).slice(0,4)}
+      var cells=subs.map(function(s,i){return options(same.map(function(o){return o.marks[i]}))});
+      var totals=options(same.map(function(o){return o.total}));
+      var marks=cells.map(function(c){return c.length?c[0].v:null});
+      var admins=same.map(function(o){return o.admin}),long=admins.filter(function(a){return /^SCS\d{6,7}$/.test(a)});
+      var len=long.length?Math.max.apply(null,long.map(function(a){return a.length})):0,good=long.filter(function(a){return a.length===len});
+      // choose the combination that agrees with a total printed on the sheet
+      var best=null;
+      (function pick(i,list,score,sum){
+        if(i===subs.length){totals.forEach(function(t){if(t.v===sum&&(!best||score+t.n>best.score))best={score:score+t.n,marks:list}});return}
+        cells[i].forEach(function(c){pick(i+1,list.concat(c.v),score+c.n,sum+c.v)});
+      })(0,[],0,0);
+      if(best)marks=best.marks;
+      var gaps=marks.filter(function(v){return v===null}).length,sum=marks.reduce(function(a,v){return a+(v||0)},0);
+      var total=best?sum:(totals.length?totals[0].v:null);
+      if(gaps===1&&total!==null){var i=marks.indexOf(null),d=total-sum;if(d>=0&&d<=+subs[i].m){marks[i]=d;gaps=0;sum=total}}
+      var check=[];
+      if(gaps)check.push(gaps+' mark(s) not read');
+      else if(total===null)check.push('total not read');
+      else if(total!==sum)check.push('marks add to '+sum+', sheet total reads '+total);
+      return {admin:vote(good.length?good:admins),name:vote(same.map(function(o){return o.name}))||'',marks:marks,check:check.join(', ')};
+    });
+  }
+  $('#sheetFile').onchange=async function(e){
+    var f=e.target.files[0];e.target.value='';if(!f)return;
+    var fb=$('#fbSheet'),c=classes.get(curId);if(!c){fb.textContent='Choose or create a class first.';return}
+    var N=subjectsOf(c).length;
+    try{
+      var canvases=[],originals=[];
+      fb.textContent='Loading the reading tool…';
+      await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        var pdf=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+        for(var p=1;p<=pdf.numPages;p++){
+          fb.textContent='Opening PDF page '+p+' of '+pdf.numPages+'…';
+          var pg=await pdf.getPage(p),vp=pg.getViewport({scale:2.5}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+          await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;originals.push(cv);canvases.push(prepCanvas(cv));
+        }
+      }else{var img=await loadImage(f);originals.push(img);canvases.push(prepCanvas(img))}
+      var worker=await window.Tesseract.createWorker('eng',1);
+      var subs=subjectsOf(c),reads=originals.map(function(){return []}),plain='';
+      var passes=[[2,'11',15],[2.5,'11',15],[2,'6',15],[2.5,'6',15],[3,'6',15],[3,'11',10],[2.5,'6',25],[2,'6',8]];
+      for(var p2=0;p2<originals.length;p2++){
+        var o=originals[p2],ow=o.naturalWidth||o.width,oh=o.naturalHeight||o.height,unit=1600/Math.max(ow,oh);
+        for(var n=0;n<passes.length;n++){
+          fb.textContent='Reading page '+(p2+1)+' of '+originals.length+', step '+(n+1)+' of '+passes.length+'… please wait.';
+          var sc=passes[n][0],W=Math.round(ow*unit*sc),H=Math.round(oh*unit*sc),cv2=document.createElement('canvas');cv2.width=W;cv2.height=H;
+          var cx=cv2.getContext('2d');cx.imageSmoothingQuality='high';cx.drawImage(o,0,0,W,H);
+          var im=cx.getImageData(0,0,W,H),g=new Uint8Array(W*H);
+          for(var i=0;i<g.length;i++)g[i]=.3*im.data[i*4]+.59*im.data[i*4+1]+.11*im.data[i*4+2];
+          var cl=cleanPixels(g,W,H,sc,passes[n][2]);
+          for(i=0;i<cl.length;i++)im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=cl[i];
+          cx.putImageData(im,0,0);
+          await worker.setParameters({tessedit_pageseg_mode:passes[n][1]});
+          var res=await worker.recognize(cv2);
+          if(!n)plain+=res.data.text+'\n';
+          reads[p2].push(readRows(res.data.words.map(function(q){return {t:q.text,x:(q.bbox.x0+q.bbox.x1)/2/sc,y:(q.bbox.y0+q.bbox.y1)/2/sc}}),subs));
+        }
+      }
+      await worker.terminate();
+      var found=[];reads.forEach(function(r){found=found.concat(mergeReads(r,subs,12))});
+      if(!found.length){
+        var box=document.createElement('textarea');box.readOnly=true;box.value=plain.trim()||'(no text was recognised)';
+        fb.textContent='No student rows found. Keep the photo upright and fill the frame with the table. This is the text the reader saw:';fb.appendChild(box);return;
+      }
+      // each upload replaces the previous list
+      flushAll();
+      var old=classStudents();
+      for(var q=0;q<old.length;q++)await db.doc('students/'+old[q].id).delete();
+      for(q=0;q<found.length;q++){
+        var st=found[q];
+        await db.collection('students').add({classId:curId,name:st.name,admin:st.admin,phone:'',marks:st.marks,opened:false,order:Date.now()+(orderSeq++)});
+      }
+      var warn=found.filter(function(st){return st.check}).map(function(st){return st.name+': '+st.check});
+      fb.textContent='Read '+found.length+' students into the table. Check every name, Admin No and mark against your sheet before sending.'+(warn.length?' Start with these: '+warn.join('; ')+'.':'');
+      $('#tbody').scrollIntoView({block:'center',behavior:'smooth'});
+    }catch(err){fb.textContent=(err&&err.message)||'Could not read that file.'}
+  };
+
+  // ---------- backup and restore
+  function setupBackup(){
+    $('#btnBackup').onclick=function(){
+      var blob=new Blob([db.exportData()],{type:'application/json'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+      a.download='marks-to-parents-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+      toast('Backup file downloaded.');
+    };
+    $('#btnRestore').onclick=function(e){
+      armed(e.currentTarget,'Replace all data? Click again',function(){$('#restoreFile').click()});
+    };
+    $('#restoreFile').onchange=function(e){
+      var f=e.target.files[0];e.target.value='';if(!f)return;
+      var r=new FileReader();
+      r.onload=function(){
+        try{db.importData(JSON.parse(r.result));curId=null;toast('Backup restored.')}
+        catch(err){toast(err.message||'Could not read that file.')}
+      };
+      r.readAsText(f);
+    };
+  }
+
+  // ---------- data
+  function onData(){
+    if(!(loaded.c&&loaded.s))return;
+    statusEl.hidden=true;
+    var ids=sortedClasses().map(function(e){return e[0]});
+    if(!curId||!classes.has(curId)){
+      var saved=lsGet('mp_cls');
+      curId=(saved&&classes.has(saved))?saved:(ids[0]||null);
+    }
+    renderAll();
+  }
+  function start(){
+    var t=setTimeout(function(){if(!(loaded.c&&loaded.s)){statusEl.hidden=false;statusEl.textContent="Can't reach saved data yet. Changes may not be saved until it connects."}},10000);
+    db.collection('classes').onSnapshot(function(snap){
+      var m=new Map();snap.docs.forEach(function(d){
+        var key='classes/'+d.id;
+        if(dirty.has(key)&&classes.has(d.id)){m.set(d.id,classes.get(d.id));return}
+        var x=Object.assign({},d.data());x.subjects=(x.subjects||[]).map(function(s){return {l:s.l,m:s.m}});m.set(d.id,x);
+      });
+      classes=m;loaded.c=true;clearTimeout(t);onData();
+    },function(err){statusEl.hidden=false;statusEl.textContent='Saved data stopped loading ('+(err.code||'error')+'). Reload the page.'});
+    db.collection('students').onSnapshot(function(snap){
+      var m=new Map();snap.docs.forEach(function(d){
+        var key='students/'+d.id;
+        if(dirty.has(key)&&students.has(d.id)){m.set(d.id,students.get(d.id));return}
+        var x=Object.assign({},d.data());x.id=d.id;x.marks=(x.marks||[]).slice();m.set(d.id,x);
+      });
+      students=m;loaded.s=true;onData();
+    },function(err){statusEl.hidden=false;statusEl.textContent='Saved data stopped loading ('+(err.code||'error')+'). Reload the page.'});
+  }
+  (async function(){
+    db=localDb();setupBackup();
+    if(db.isMemOnly()){toast('This browser blocks saving. Your changes will be lost when you close the page. Use Backup to keep a copy.')}
+    start();
+  })();
+})();
+</script>
+</body></html>
