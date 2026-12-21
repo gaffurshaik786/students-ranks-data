@@ -1,0 +1,608 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Marks to parents</title>
+<meta name="claude:search" content="A class marks register for teachers. Keep several classes, each with students, subject-wise marks, automatic totals and class ranks, and parents' WhatsApp numbers. Every student gets a ready message to copy or open in WhatsApp. Looks like a clean spreadsheet with message cards below; similar to a school report or marks list tool.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  /* Layout: top bar with class tabs, then one class at a time: marks table, then message cards. */
+  :root{
+    --bg:#f2f5f8; --surface:#ffffff; --surface2:#f7f9fb; --ink:#13202c; --muted:#5b6a78; --line:#d8e0e7;
+    --accent:#1d4f91; --accent-ink:#ffffff; --wa:#17784a; --wa-ink:#ffffff; --warn:#9a5b00; --danger:#b3261e; --focus:#1d4f91;
+    --font-body:'Inter',system-ui,'Segoe UI',Arial,sans-serif; --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+    --mono:ui-monospace,'SF Mono',Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0e151c; --surface:#16202a; --surface2:#1b2733; --ink:#e5ecf2; --muted:#92a2b0; --line:#2a3947;
+      --accent:#7fb0ee; --accent-ink:#0b1622; --wa:#48c086; --wa-ink:#06180f; --warn:#e0a24a; --danger:#f2897f; --focus:#7fb0ee; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e151c; --surface:#16202a; --surface2:#1b2733; --ink:#e5ecf2; --muted:#92a2b0; --line:#2a3947;
+    --accent:#7fb0ee; --accent-ink:#0b1622; --wa:#48c086; --wa-ink:#06180f; --warn:#e0a24a; --danger:#f2897f; --focus:#7fb0ee; color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;
+    padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+  h1,h2{font-family:var(--font-head);margin:0;text-wrap:balance}
+  h1{font-size:24px;font-weight:700;letter-spacing:-.01em}
+  h2{font-size:16px;font-weight:700}
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;min-height:34px}
+  button:hover{background:var(--surface2)}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button.danger{color:var(--danger);border-color:var(--danger)}
+  button.danger.armed{background:var(--danger);color:var(--surface);}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  input[type=text],input:not([type]),textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+  textarea{min-height:110px;font-family:var(--mono);font-size:13px;resize:vertical}
+  label.lbl{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+
+  .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+  .top p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+  #saveState{font-size:12px;color:var(--muted);min-height:18px}
+  #saveState[data-s="busy"]{color:var(--warn)}
+  #status{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+  .tab{white-space:nowrap;display:flex;gap:8px;align-items:center;scroll-snap-align:start}
+  .tab span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  .tab[aria-selected="true"] span{color:inherit;opacity:.85}
+  .tab.add{border-style:dashed;color:var(--muted)}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+  .panel-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .hint{font-size:12px;color:var(--muted)}
+  .feedback{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
+
+  .subj{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+  .subj input[data-sl]{width:100px}.subj input[data-sm]{width:80px}
+  .subj .lblmax{font-size:12px;color:var(--muted)}
+
+  .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;min-width:860px;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--line);padding:2px 4px;text-align:center;vertical-align:middle}
+  thead th{background:var(--surface2);font-size:12px;font-weight:600;color:var(--muted);padding:8px 4px;white-space:nowrap}
+  thead th small{display:block;font-weight:400}
+  tbody tr:last-child td{border-bottom:0}
+  td input{background:transparent;border:1px solid transparent;border-radius:6px;padding:6px;text-align:center;width:100%;min-height:32px}
+  td input:hover{border-color:var(--line)}
+  td input:focus{background:var(--surface);border-color:var(--focus);outline:none}
+  td.c-name input{text-align:left;min-width:190px}
+  td.c-adm input{min-width:110px}
+  td.c-m input{width:58px;font-variant-numeric:tabular-nums}
+  td.c-ph input{min-width:120px}
+  td.idx{color:var(--muted);width:34px;font-variant-numeric:tabular-nums}
+  td.tot{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.cr span{display:inline-block;min-width:30px;padding:2px 8px;border-radius:20px;background:var(--surface2);border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
+  td.cr span.top3{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  input.over{color:var(--danger);font-weight:600}
+  td button.x{padding:3px 8px;min-height:28px;font-size:12px;color:var(--muted)}
+  td button.x.armed{background:var(--danger);color:var(--surface);border-color:var(--danger)}
+
+  .msgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .msg{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .msg pre{margin:0;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+  .msg .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto}
+  .msg a.wa{display:inline-flex;align-items:center;min-height:34px;padding:7px 12px;border-radius:8px;background:var(--wa);color:var(--wa-ink);font-weight:600;text-decoration:none}
+  .msg .note{font-size:12px;color:var(--muted)}
+  .msg.done{opacity:.7}
+  .badge{font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  .empty{padding:26px 16px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+  .empty h2{color:var(--ink);margin-bottom:6px}
+  details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface)}
+  details+details{margin-top:8px}
+  summary{cursor:pointer;font-weight:600}
+  details[open] summary{margin-bottom:10px}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;max-width:90vw;z-index:20}
+  @media (prefers-reduced-motion:no-preference){ .tab,button{transition:background .12s,border-color .12s} }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Marks to parents</h1>
+      <p>Keep each class, its marks and parents' numbers here. Every student gets a ready WhatsApp message.</p>
+    </div>
+    <div id="saveState" role="status" aria-live="polite"></div>
+  </header>
+
+  <div id="status">Loading your classes…</div>
+
+  <nav class="tabs" id="tabs" aria-label="Classes" role="tablist"></nav>
+
+  <form class="panel" id="addClsForm" hidden>
+    <div class="grid2">
+      <div><label class="lbl" for="newClassName">New class name</label>
+        <input id="newClassName" type="text" placeholder="e.g. 8th Class CBSE MPL"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" type="submit">Create class</button>
+      <button type="button" id="cancelAddCls">Cancel</button>
+      <span class="hint">New classes start with the same subjects as the class you are viewing.</span>
+    </div>
+  </form>
+
+  <div class="empty" id="emptyState" hidden>
+    <h2>No classes yet</h2>
+    <p>Create your first class, then add students and marks.</p>
+    <button class="primary" id="emptyAdd">Create a class</button>
+  </div>
+
+  <section id="classView" hidden style="display:flex;flex-direction:column;gap:16px">
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2 id="clsTitle">Class</h2><div class="hint" id="clsMeta"></div></div>
+        <div class="row">
+          <button id="btnSort" title="Switch between entry order and rank order"></button>
+          <button id="btnAddStu" class="primary">+ Add student</button>
+        </div>
+      </div>
+      <div class="tw"><table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table></div>
+      <div class="hint" style="margin-top:8px">Ranks (CR) and totals update as you type. Marks above the maximum show in red.</div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:10px">Add or update in bulk</h2>
+      <details>
+        <summary>Paste marks list</summary>
+        <label class="lbl" for="pasteMarks">One student per line: Name, Admin No, then marks in subject order. Students already in this class (matched by Admin No or name) get their marks updated.</label>
+        <textarea id="pasteMarks" placeholder="NARTHU KRITHIKA, SCS2065668, 100, 90, 60, 60, 80"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="goMarks">Add / update students</button></div>
+        <div class="feedback" id="fbMarks"></div>
+      </details>
+      <details>
+        <summary>Paste parents' phone numbers</summary>
+        <label class="lbl" for="pastePhones">One per line: Admin No or student name, then the phone number. Saved against the student, so you enter them once.</label>
+        <textarea id="pastePhones" placeholder="SCS2065668, 9346505620"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" id="goPhones">Save numbers</button></div>
+        <div class="feedback" id="fbPhones"></div>
+      </details>
+      <details id="settings">
+        <summary>Class settings</summary>
+        <div class="grid2">
+          <div><label class="lbl" for="cName">Class name</label><input id="cName" type="text"></div>
+          <div><label class="lbl" for="cHead">First line of every message (optional)</label><input id="cHead" type="text" placeholder="e.g. 8th Class CBSE MPL BiWT-6"></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="lbl">Subjects and maximum marks</div>
+          <div id="subjList"></div>
+          <button id="btnAddSubj">+ Add subject</button>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="danger" id="btnNewTest">Start new test (clear marks)</button>
+          <button class="danger" id="btnDelCls">Delete class</button>
+        </div>
+        <div class="hint" style="margin-top:6px">Starting a new test clears every mark in this class. Names, admin numbers and phone numbers stay.</div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Messages for parents</h2>
+        <div class="row">
+          <button id="btnResetOpened">Clear "opened" marks</button>
+          <button id="btnCopyAll" class="primary">Copy all messages</button>
+        </div>
+      </div>
+      <div class="msgs" id="msgs"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+(function(){
+  'use strict';
+  var DEFAULT_SUBJECTS=[{l:'PHY',m:100},{l:'CHE',m:100},{l:'BOT',m:60},{l:'ZOO',m:60},{l:'MAT',m:80}];
+  var $=function(s){return document.querySelector(s)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+  var db=null, classes=new Map(), students=new Map();
+  var loaded={c:false,s:false}, curId=null, mode=lsGet('mp_mode')==='rank'?'rank':'entry';
+  var pend={}, timers={}, dirty=new Set(), inflight={}, inflightTotal=0, chains=new Map();
+  var rowMap=new Map(), builtFor=null, builtLen=-1, pendingFocus=null, orderSeq=0;
+
+  var tabs=$('#tabs'), tbody=$('#tbody'), thead=$('#thead'), statusEl=$('#status'), saveEl=$('#saveState');
+
+  // ---------- helpers
+  function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){el.hidden=true},3200)}
+  function setVal(inp,v){v=v==null?'':String(v);if(document.activeElement!==inp&&inp.value!==v)inp.value=v}
+  function subjectsOf(c){return (c&&c.subjects&&c.subjects.length)?c.subjects:DEFAULT_SUBJECTS}
+  function maxTotal(subs){return subs.reduce(function(a,s){return a+(+s.m||0)},0)}
+  function totalOf(s,subs){var t=0;for(var i=0;i<subs.length;i++){var v=s.marks&&s.marks[i];if(typeof v==='number')t+=v}return t}
+  function hasMarks(s,subs){for(var i=0;i<subs.length;i++){if(s.marks&&typeof s.marks[i]==='number')return true}return false}
+  function sortedClasses(){return Array.from(classes.entries()).sort(function(a,b){return (a[1].order||0)-(b[1].order||0)})}
+  function classStudents(){
+    return Array.from(students.values()).filter(function(s){return s.classId===curId})
+      .sort(function(a,b){return (a.order||0)-(b.order||0)||(a.id<b.id?-1:1)});
+  }
+  function rankMap(list,subs){
+    var tots=list.map(function(s){return totalOf(s,subs)}), m=new Map();
+    list.forEach(function(s,i){m.set(s.id,1+tots.filter(function(x){return x>tots[i]}).length)});
+    return m;
+  }
+  function onErr(e){
+    var code=e&&e.code;
+    toast(code==='invalid_argument'?'Could not save. You may have view-only access.':code==='quota_exceeded'?'Storage is full. Delete something first.':'Could not save: '+((e&&e.message)||code||'unknown error'));
+  }
+  function updSave(){
+    var busy=inflightTotal>0||Object.keys(pend).length>0;
+    saveEl.textContent=busy?'Saving…':'All changes saved';
+    saveEl.dataset.s=busy?'busy':'ok';
+  }
+  function enqueue(key,fn){
+    var prev=chains.get(key)||Promise.resolve();
+    var p=prev.then(fn).catch(onErr);
+    chains.set(key,p);
+    return p;
+  }
+  function save(kind,id,fields){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var key=kind+'/'+id;
+    pend[key]=Object.assign(pend[key]||{},fields);
+    dirty.add(key);clearTimeout(timers[key]);
+    timers[key]=setTimeout(function(){flush(key)},450);
+    updSave();
+  }
+  function flush(key){
+    var f=pend[key];if(!f)return;
+    delete pend[key];clearTimeout(timers[key]);
+    inflightTotal++;inflight[key]=(inflight[key]||0)+1;
+    enqueue(key,function(){return db.doc(key).update(f)}).then(function(){
+      inflightTotal--;inflight[key]--;
+      if(!inflight[key]&&!pend[key])dirty.delete(key);
+      updSave();
+    });
+    updSave();
+  }
+  function flushAll(){Object.keys(pend).forEach(flush)}
+  window.addEventListener('pagehide',flushAll);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)flushAll()});
+
+  function armed(btn,label,action){
+    if(btn.dataset.armed){clearTimeout(btn._t);reset();action();return}
+    var orig=btn.textContent;btn.dataset.armed='1';btn.textContent=label;btn.classList.add('armed');
+    btn._t=setTimeout(reset,4000);
+    function reset(){delete btn.dataset.armed;btn.textContent=orig;btn.classList.remove('armed')}
+  }
+
+  // ---------- messages
+  function msgText(s,c){
+    var subs=subjectsOf(c),L=[];
+    if(c.heading&&c.heading.trim())L.push(c.heading.trim(),'');
+    L.push((s.name||'').trim().toUpperCase());
+    if(s.admin&&s.admin.trim())L.push('Admin No: '+s.admin.trim().toUpperCase());
+    subs.forEach(function(sb,i){var v=s.marks&&s.marks[i];L.push(sb.l+' '+(typeof v==='number'?v:'-')+'/'+sb.m)});
+    L.push('TOTAL '+totalOf(s,subs)+'/'+maxTotal(subs));
+    L.push('CR '+rankMap(classStudents(),subs).get(s.id));
+    return L.join('\n');
+  }
+  function waHref(s,text){
+    var p=(s.phone||'').replace(/\D/g,'');
+    if(p.length===10)p='91'+p;else if(p.length===11&&p[0]==='0')p='91'+p.slice(1);
+    return 'https://wa.me/'+p+'?text='+encodeURIComponent(text);
+  }
+  function copyText(t,btn){
+    function ok(){if(btn){var o=btn.textContent;btn.textContent='Copied';setTimeout(function(){btn.textContent=o},1200)}}
+    function fallback(){
+      var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();
+      var done=false;try{done=document.execCommand('copy')}catch(e){}
+      a.remove();if(done)ok();else toast('Could not copy. Select the text and copy it by hand.');
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,fallback)}else fallback();
+  }
+  function renderMsgs(){
+    var c=classes.get(curId);if(!c)return;
+    var list=orderedList(classStudents(),rankMap(classStudents(),subjectsOf(c)));
+    var html=list.filter(function(s){return (s.name||'').trim()}).map(function(s){
+      var text=msgText(s,c),hasPh=!!(s.phone||'').replace(/\D/g,'');
+      return '<article class="msg'+(s.opened?' done':'')+'"><pre>'+esc(text)+'</pre><div class="acts">'
+        +'<button data-copy="'+esc(s.id)+'">Copy</button>'
+        +'<a class="wa" href="'+esc(waHref(s,text))+'" target="_blank" rel="noopener" data-open="'+esc(s.id)+'">WhatsApp</a>'
+        +(s.opened?'<span class="badge">Opened</span>':'')
+        +(hasPh?'':'<span class="note">No number saved. You pick the chat in WhatsApp.</span>')
+        +'</div></article>';
+    }).join('');
+    $('#msgs').innerHTML=html||'<div class="hint">Messages appear here once students have names.</div>';
+  }
+  $('#msgs').addEventListener('click',function(e){
+    var cp=e.target.closest('[data-copy]'),op=e.target.closest('[data-open]');
+    var c=classes.get(curId);
+    if(cp){var s=students.get(cp.dataset.copy);copyText(msgText(s,c),cp);save('students',s.id,{opened:true});s.opened=true}
+    if(op){var s2=students.get(op.dataset.open);if(s2&&!s2.opened){s2.opened=true;save('students',s2.id,{opened:true});setTimeout(renderMsgs,0)}}
+  });
+  $('#btnCopyAll').onclick=function(e){
+    var c=classes.get(curId);
+    var list=orderedList(classStudents(),rankMap(classStudents(),subjectsOf(c))).filter(function(s){return (s.name||'').trim()});
+    copyText(list.map(function(s){return msgText(s,c)}).join('\n\n'),e.currentTarget);
+  };
+  $('#btnResetOpened').onclick=function(){
+    classStudents().forEach(function(s){if(s.opened){s.opened=false;save('students',s.id,{opened:false})}});renderMsgs();
+  };
+
+  // ---------- tabs and class views
+  function renderTabs(){
+    var counts={};students.forEach(function(s){counts[s.classId]=(counts[s.classId]||0)+1});
+    tabs.innerHTML=sortedClasses().map(function(e){
+      return '<button class="tab" role="tab" aria-selected="'+(e[0]===curId)+'" data-cls="'+esc(e[0])+'">'+esc(e[1].name||'Untitled')+'<span>'+(counts[e[0]]||0)+'</span></button>';
+    }).join('')+'<button class="tab add" id="addClsBtn">+ Class</button>';
+  }
+  tabs.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(b.id==='addClsBtn'){showAddForm();return}
+    if(b.dataset.cls){selectClass(b.dataset.cls)}
+  });
+  function selectClass(id){curId=id;lsSet('mp_cls',id);renderAll()}
+  function showAddForm(){$('#addClsForm').hidden=false;$('#newClassName').focus()}
+  $('#emptyAdd').onclick=showAddForm;
+  $('#cancelAddCls').onclick=function(){$('#addClsForm').hidden=true};
+  $('#addClsForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!db){toast("Saving isn't available in this view.");return}
+    var name=$('#newClassName').value.trim();if(!name){$('#newClassName').focus();return}
+    var cur=classes.get(curId),subs=(cur?subjectsOf(cur):DEFAULT_SUBJECTS).map(function(s){return {l:s.l,m:s.m}});
+    db.collection('classes').add({name:name,heading:name,subjects:subs,order:Date.now()}).then(function(ref){
+      $('#newClassName').value='';$('#addClsForm').hidden=true;selectClass(ref.id);
+    },onErr);
+  });
+
+  function renderAll(){
+    renderTabs();
+    var has=classes.size>0;
+    $('#emptyState').hidden=has||!$('#addClsForm').hidden;
+    $('#classView').hidden=!curId||!classes.has(curId);
+    if(!has&&$('#addClsForm').hidden)$('#emptyState').hidden=false;
+    if(curId&&classes.has(curId))renderClass();
+  }
+
+  function rebuildTable(c){
+    var subs=subjectsOf(c);
+    thead.innerHTML='<tr><th>#</th><th>Student name</th><th>Admin No</th>'+subs.map(function(s,i){return '<th data-h="'+i+'"></th>'}).join('')+'<th data-ht>Total</th><th>CR</th><th>Parent phone</th><th></th></tr>';
+    tbody.innerHTML='';rowMap.clear();
+    builtFor=curId;builtLen=subs.length;
+    buildSubjectEditors(c);
+  }
+  function buildSubjectEditors(c){
+    var subs=subjectsOf(c);
+    $('#subjList').innerHTML=subs.map(function(s,i){
+      return '<div class="subj"><input type="text" data-sl="'+i+'" aria-label="Subject '+(i+1)+' name" value="'+esc(s.l)+'"><span class="lblmax">max</span><input type="text" inputmode="numeric" data-sm="'+i+'" aria-label="Subject '+(i+1)+' maximum marks" value="'+esc(s.m)+'"><button data-srm="'+i+'" aria-label="Remove subject">Remove</button></div>';
+    }).join('');
+  }
+  function patchHeader(c){
+    var subs=subjectsOf(c);
+    subs.forEach(function(s,i){var th=thead.querySelector('[data-h="'+i+'"]');if(th)th.innerHTML=esc(s.l)+'<small>/'+esc(s.m)+'</small>'});
+    var tt=thead.querySelector('[data-ht]');if(tt)tt.innerHTML='Total<small>/'+maxTotal(subs)+'</small>';
+  }
+  function makeRow(c,id){
+    var subs=subjectsOf(c),tr=document.createElement('tr');tr.dataset.id=id;
+    tr.innerHTML='<td class="idx"></td>'
+      +'<td class="c-name"><input type="text" data-f="name" aria-label="Student name"></td>'
+      +'<td class="c-adm"><input type="text" data-f="admin" aria-label="Admin number"></td>'
+      +subs.map(function(s,i){return '<td class="c-m"><input type="text" inputmode="decimal" data-m="'+i+'" aria-label="Marks '+esc(s.l)+'"></td>'}).join('')
+      +'<td class="tot"></td><td class="cr"></td>'
+      +'<td class="c-ph"><input type="text" inputmode="tel" data-f="phone" aria-label="Parent phone number" placeholder="98xxxxxxxx"></td>'
+      +'<td><button class="x" data-del="'+esc(id)+'" aria-label="Delete student">Delete</button></td>';
+    return tr;
+  }
+  function fillRow(tr,s,c,ranks){
+    var subs=subjectsOf(c);
+    setVal(tr.querySelector('[data-f="name"]'),s.name);
+    setVal(tr.querySelector('[data-f="admin"]'),s.admin);
+    setVal(tr.querySelector('[data-f="phone"]'),s.phone);
+    subs.forEach(function(sb,i){
+      var inp=tr.querySelector('[data-m="'+i+'"]'),v=s.marks&&s.marks[i];
+      setVal(inp,typeof v==='number'?v:'');
+      inp.classList.toggle('over',typeof v==='number'&&v>(+sb.m||0));
+    });
+    tr.querySelector('.tot').textContent=hasMarks(s,subs)?totalOf(s,subs):'–';
+    var r=ranks.get(s.id),crc=tr.querySelector('.cr');
+    crc.innerHTML=hasMarks(s,subs)?'<span class="'+(r<=3?'top3':'')+'">'+r+'</span>':'–';
+  }
+  function orderedList(list,ranks){
+    if(mode!=='rank')return list;
+    return list.slice().sort(function(a,b){return ranks.get(a.id)-ranks.get(b.id)||(a.order||0)-(b.order||0)});
+  }
+  function patchRows(){
+    var c=classes.get(curId);if(!c)return;
+    var list=classStudents(),subs=subjectsOf(c),ranks=rankMap(list,subs),ids=new Set(list.map(function(s){return s.id}));
+    rowMap.forEach(function(tr,id){if(!ids.has(id)){tr.remove();rowMap.delete(id)}});
+    list.forEach(function(s){
+      var tr=rowMap.get(s.id);
+      if(!tr){tr=makeRow(c,s.id);rowMap.set(s.id,tr);tbody.appendChild(tr)}
+      fillRow(tr,s,c,ranks);
+    });
+    if(!tbody.contains(document.activeElement)){
+      orderedList(list,ranks).forEach(function(s){tbody.appendChild(rowMap.get(s.id))});
+    }
+    Array.prototype.forEach.call(tbody.children,function(tr,i){tr.querySelector('.idx').textContent=i+1});
+    if(pendingFocus&&rowMap.has(pendingFocus)){
+      var inp=rowMap.get(pendingFocus).querySelector('[data-f="name"]');pendingFocus=null;inp.focus();inp.scrollIntoView({block:'center'});
+    }
+  }
+  function renderClass(){
+    var c=classes.get(curId);
+    if(builtFor!==curId||builtLen!==subjectsOf(c).length)rebuildTable(c);
+    $('#clsTitle').textContent=c.name||'Untitled';
+    var n=classStudents().length;
+    $('#clsMeta').textContent=n+' student'+(n===1?'':'s')+' · '+subjectsOf(c).length+' subjects · total out of '+maxTotal(subjectsOf(c));
+    $('#btnSort').textContent=mode==='rank'?'Showing: by rank':'Showing: entry order';
+    setVal($('#cName'),c.name);setVal($('#cHead'),c.heading);
+    var subs=subjectsOf(c);
+    subs.forEach(function(s,i){
+      var a=$('#subjList [data-sl="'+i+'"]'),b=$('#subjList [data-sm="'+i+'"]');
+      if(a)setVal(a,s.l);if(b)setVal(b,s.m);
+    });
+    patchHeader(c);patchRows();renderMsgs();
+  }
+
+  // ---------- table editing
+  tbody.addEventListener('input',function(e){
+    var inp=e.target,tr=inp.closest('tr');if(!tr)return;
+    var s=students.get(tr.dataset.id);if(!s)return;
+    if(inp.dataset.f){s[inp.dataset.f]=inp.value;var o={};o[inp.dataset.f]=inp.value;save('students',s.id,o)}
+    else if(inp.dataset.m!==undefined){
+      var i=+inp.dataset.m,raw=inp.value.trim().replace(',','.'),v=raw===''||!isFinite(+raw)?null:+raw;
+      var marks=(s.marks||[]).slice();while(marks.length<=i)marks.push(null);marks[i]=v;s.marks=marks;
+      save('students',s.id,{marks:marks});
+    }
+    patchRows();renderMsgs();renderTabs();
+  });
+  tbody.addEventListener('focusout',function(){setTimeout(function(){if(!tbody.contains(document.activeElement))patchRows()},0)});
+  tbody.addEventListener('click',function(e){
+    var b=e.target.closest('[data-del]');if(!b)return;
+    armed(b,'Sure?',function(){
+      if(!db)return;
+      var id=b.dataset.del;
+      enqueue('students/'+id,function(){return db.doc('students/'+id).delete()});
+    });
+  });
+  $('#btnAddStu').onclick=function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    db.collection('students').add({classId:curId,name:'',admin:'',phone:'',marks:[],opened:false,order:Date.now()+(orderSeq++)}).then(function(ref){pendingFocus=ref.id;patchRows()},onErr);
+  };
+  $('#btnSort').onclick=function(){mode=mode==='rank'?'entry':'rank';lsSet('mp_mode',mode);if(tbody.contains(document.activeElement))document.activeElement.blur();renderClass()};
+
+  // ---------- class settings
+  function saveClass(fields){var c=classes.get(curId);Object.assign(c,fields);save('classes',curId,fields)}
+  $('#cName').addEventListener('input',function(e){saveClass({name:e.target.value});renderTabs();$('#clsTitle').textContent=e.target.value||'Untitled'});
+  $('#cHead').addEventListener('input',function(e){saveClass({heading:e.target.value});renderMsgs()});
+  $('#subjList').addEventListener('input',function(e){
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}}),i;
+    if(e.target.dataset.sl!==undefined){i=+e.target.dataset.sl;subs[i].l=e.target.value}
+    else if(e.target.dataset.sm!==undefined){i=+e.target.dataset.sm;subs[i].m=+e.target.value||0}
+    else return;
+    saveClass({subjects:subs});patchHeader(c);patchRows();renderMsgs();
+    $('#clsMeta').textContent=classStudents().length+' students · '+subs.length+' subjects · total out of '+maxTotal(subs);
+  });
+  $('#subjList').addEventListener('click',function(e){
+    var b=e.target.closest('[data-srm]');if(!b)return;
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}});
+    if(subs.length<=1){toast('A class needs at least one subject.');return}
+    armed(b,'Sure?',function(){
+      var i=+b.dataset.srm;subs.splice(i,1);
+      classStudents().forEach(function(s){var m=(s.marks||[]).slice();m.splice(i,1);s.marks=m;save('students',s.id,{marks:m})});
+      saveClass({subjects:subs});flush('classes/'+curId);renderClass();
+    });
+  });
+  $('#btnAddSubj').onclick=function(){
+    var c=classes.get(curId),subs=subjectsOf(c).map(function(s){return {l:s.l,m:s.m}});
+    subs.push({l:'SUB'+(subs.length+1),m:100});saveClass({subjects:subs});flush('classes/'+curId);renderClass();
+  };
+  $('#btnNewTest').onclick=function(e){
+    armed(e.currentTarget,'Clear all marks? Click again',function(){
+      classStudents().forEach(function(s){s.marks=[];s.opened=false;save('students',s.id,{marks:[],opened:false})});
+      renderClass();toast('Marks cleared. Enter the new test marks.');
+    });
+  };
+  $('#btnDelCls').onclick=function(e){
+    armed(e.currentTarget,'Delete class and its students? Click again',function(){
+      if(!db)return;var id=curId,list=classStudents();
+      list.forEach(function(s){enqueue('students/'+s.id,function(){return db.doc('students/'+s.id).delete()})});
+      enqueue('classes/'+id,function(){return db.doc('classes/'+id).delete()});
+      curId=null;toast('Class deleted.');
+    });
+  };
+
+  // ---------- bulk paste
+  var ADM=/^[A-Za-z]{2,5}\d{3,}$/;
+  function parseMarksLine(line){
+    var t=line.split(/[,\t;|]+/).map(function(x){return x.trim()}).filter(Boolean);
+    if(t.length<3)t=line.trim().split(/\s+/);
+    var admin=t.filter(function(x){return ADM.test(x)})[0]||'';
+    var nums=t.filter(function(x){return /^\d{1,4}([.]\d+)?$/.test(x)}).map(Number);
+    var name=t.filter(function(x){return x!==admin&&!/^\d/.test(x)}).join(' ').replace(/\s+/g,' ').trim();
+    return {name:name,admin:admin.toUpperCase(),nums:nums};
+  }
+  $('#goMarks').onclick=async function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var c=classes.get(curId),N=subjectsOf(c).length,lines=$('#pasteMarks').value.split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean);
+    var added=0,updated=0,skipped=0,list=classStudents();
+    for(var k=0;k<lines.length;k++){
+      var p=parseMarksLine(lines[k]);
+      if(!p.name&&!p.admin){skipped++;continue}
+      var marks=p.nums.slice(0,N);
+      var hit=list.filter(function(s){return (p.admin&&(s.admin||'').toUpperCase()===p.admin)||(!p.admin&&(s.name||'').trim().toUpperCase()===p.name.toUpperCase())})[0];
+      try{
+        if(hit){
+          var f={};if(marks.length){f.marks=marks;f.opened=false}
+          if(!hit.name&&p.name)f.name=p.name;if(!hit.admin&&p.admin)f.admin=p.admin;
+          if(Object.keys(f).length){Object.assign(hit,f);await db.doc('students/'+hit.id).update(f)}
+          updated++;
+        }else{
+          await db.collection('students').add({classId:curId,name:p.name,admin:p.admin,phone:'',marks:marks,opened:false,order:Date.now()+(orderSeq++)});
+          added++;
+        }
+      }catch(err){onErr(err);break}
+    }
+    $('#fbMarks').textContent='Added '+added+', updated '+updated+(skipped?', skipped '+skipped:'')+'.';
+    if(added||updated)$('#pasteMarks').value='';
+  };
+  $('#goPhones').onclick=async function(){
+    if(!db){toast("Saving isn't available in this view.");return}
+    var lines=$('#pastePhones').value.split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean),list=classStudents(),ok=0,miss=[];
+    for(var k=0;k<lines.length;k++){
+      var m=lines[k].match(/(\+?\d[\d\s-]{8,}\d)\s*$/);
+      if(!m){miss.push(lines[k]);continue}
+      var phone=m[1].replace(/[^\d+]/g,''),key=lines[k].slice(0,m.index).replace(/[,;\t|\s]+$/,'').trim().toUpperCase();
+      var hit=list.filter(function(s){return (s.admin||'').toUpperCase()===key||(s.name||'').trim().toUpperCase()===key})[0];
+      if(!hit){miss.push(key||lines[k]);continue}
+      try{hit.phone=phone;await db.doc('students/'+hit.id).update({phone:phone});ok++}catch(err){onErr(err);break}
+    }
+    $('#fbPhones').textContent='Saved '+ok+' number'+(ok===1?'':'s')+'.'+(miss.length?' No match for: '+miss.join('; '):'');
+    if(ok&&!miss.length)$('#pastePhones').value='';
+    patchRows();renderMsgs();
+  };
+
+  // ---------- data
+  function onData(){
+    if(!(loaded.c&&loaded.s))return;
+    statusEl.hidden=true;
+    var ids=sortedClasses().map(function(e){return e[0]});
+    if(!curId||!classes.has(curId)){
+      var saved=lsGet('mp_cls');
+      curId=(saved&&classes.has(saved))?saved:(ids[0]||null);
+    }
+    renderAll();
+  }
+  function start(){
+    var t=setTimeout(function(){if(!(loaded.c&&loaded.s)){statusEl.hidden=false;statusEl.textContent="Can't reach saved data yet. Changes may not be saved until it connects."}},10000);
+    db.collection('classes').onSnapshot(function(snap){
+      var m=new Map();snap.docs.forEach(function(d){
+        var key='classes/'+d.id;
+        if(dirty.has(key)&&classes.has(d.id)){m.set(d.id,classes.get(d.id));return}
+        var x=Object.assign({},d.data());x.subjects=(x.subjects||[]).map(function(s){return {l:s.l,m:s.m}});m.set(d.id,x);
+      });
+      classes=m;loaded.c=true;clearTimeout(t);onData();
+    },function(err){statusEl.hidden=false;statusEl.textContent='Saved data stopped loading ('+(err.code||'error')+'). Reload the page.'});
+    db.collection('students').onSnapshot(function(snap){
+      var m=new Map();snap.docs.forEach(function(d){
+        var key='students/'+d.id;
+        if(dirty.has(key)&&students.has(d.id)){m.set(d.id,students.get(d.id));return}
+        var x=Object.assign({},d.data());x.id=d.id;x.marks=(x.marks||[]).slice();m.set(d.id,x);
+      });
+      students=m;loaded.s=true;onData();
+    },function(err){statusEl.hidden=false;statusEl.textContent='Saved data stopped loading ('+(err.code||'error')+'). Reload the page.'});
+  }
+  (async function(){
+    try{db=(window.claude&&window.claude.use)?await window.claude.use('db'):null}catch(e){db=null}
+    if(!db){statusEl.textContent='Saving is not available in this view. Open the page from its Claude link while signed in.';return}
+    start();
+  })();
+})();
+</script>
+
+</body></html>
